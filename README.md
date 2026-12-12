@@ -26,11 +26,11 @@ This fork preserves the original Windows application and adds an **initial nativ
 | Capability | Original Windows application | macOS preview |
 |---|---|---|
 | Desktop capture | DXGI Desktop Duplication | ScreenCaptureKit preview in an ordinary window |
-| Display selection | Windows engine and layout controls | Explicit source-display selection, manual Start/Stop |
+| Display selection | Windows engine and layout controls | One-click Mac → GT route, plus explicit manual source selection |
 | Head tracking and calibration | Upstream GT IMU implementation | Not implemented |
 | World-locked spatial rendering | Direct3D 11 | Not implemented |
 | Virtual monitors | Parsec VDD | Not implemented |
-| GT hardware validation for this fork | Not re-tested here | Not tested with connected glasses |
+| GT hardware validation for this fork | Not re-tested here | Video display and HID enumeration confirmed; latest automatic output not yet validated |
 
 ### Build the macOS preview
 
@@ -43,9 +43,15 @@ sh macos/build.sh
 open build/RayNeoSpatial.app
 ```
 
-The build script compiles with warnings treated as errors, checks the bundle metadata and runs the executable's headless display-selection self-test. These checks passed locally; **the GUI, live capture and glasses output have not been validated**. The app is a local development bundle, not Developer ID signed or notarized for distribution.
+The build script compiles with optimization and warnings treated as errors, checks bundle metadata and runs display-selection, capture-lifecycle/source-binding, synthetic GT protocol, routing and capture-size tests. These passed locally. The owner reported seeing the earlier capture preview; **the latest automatic routing and optical output remain unverified**. The app is a local development bundle, not Developer ID signed or notarized for distribution.
 
-On manual launch, allow Screen Recording access if macOS asks, refresh the display list, choose the Mac desktop as the **source**, and press **Start capture**. You can manually move the preview window onto the glasses display. This does not stabilize the desktop when you turn your head. The app excludes its own windows from capture to prevent recursive feedback.
+Allow Screen Recording access if macOS asks, then click **Afficher dans mes GT**. With the MacBook open and a unique `SmartGlasses` extended display connected, this captures the Mac desktop and places the preview directly in the GT. Capture is capped to a 1920 × 1080 box at a requested maximum of 30 fps, with aspect ratio preserved to even-pixel rounding. Manual selection and Start/Stop remain available. This does not stabilize the desktop when you turn your head; the app excludes its own windows to prevent recursive feedback.
+
+For an explicit one-step launch (when the app is not already running):
+
+```sh
+open build/RayNeoSpatial.app --args --start-on-glasses
+```
 
 See the [macOS guide](docs/MACOS.md) for limits and next steps. The next milestone is to validate the GT HID transport on macOS, then add tested head tracking and pose-driven rendering.
 
