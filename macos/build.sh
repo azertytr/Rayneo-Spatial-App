@@ -8,7 +8,7 @@ for ARCH in arm64 x86_64; do
     -framework AppKit -framework ScreenCaptureKit -framework CoreMedia \
     -framework CoreVideo -framework QuartzCore -framework IOKit \
     macos/main.swift macos/CaptureState.swift macos/HIDDiagnostics.swift \
-    macos/GTProtocol.swift macos/DisplayRoute.swift macos/CaptureSizing.swift macos/LoginStartup.swift \
+    macos/GTProtocol.swift macos/DisplayRoute.swift macos/CaptureSizing.swift macos/LoginStartup.swift macos/DisplayRefreshState.swift \
     -o "build/RayNeoSpatial-$ARCH"
 done
 lipo -create build/RayNeoSpatial-arm64 build/RayNeoSpatial-x86_64 -output "$APP/Contents/MacOS/RayNeoSpatial"
@@ -29,4 +29,6 @@ swiftc -warnings-as-errors macos/DisplayRoute.swift macos/tests/DesktopModeTests
 build/desktop-tests
 swiftc -warnings-as-errors macos/LoginStartup.swift macos/tests/LoginStartupTests.swift -o build/login-tests
 build/login-tests
+swiftc -warnings-as-errors macos/DisplayRefreshState.swift macos/tests/DisplayRefreshTests.swift -o build/display-refresh-tests
+build/display-refresh-tests
 printf 'Built %s\n' "$APP"

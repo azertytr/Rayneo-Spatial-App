@@ -32,7 +32,7 @@ This fork preserves the original Windows application and adds an **initial nativ
 | Virtual monitors | Parsec VDD | Not implemented |
 | GT hardware validation for this fork | Not re-tested here | Video display and HID enumeration confirmed; latest automatic output not yet validated |
 
-### Installable macOS application (0.2.0)
+### Installable macOS application (0.2.1)
 
 `sh macos/package.sh` builds a **universal arm64 / x86_64 DMG**, with a macOS 14 deployment target. Drag its app into Applications, eject the image, launch it and choose **Activer** to enable opening at the next login. Enable/disable controls are in the app menu. No login job is installed merely by building the app. Signature is ad hoc, not Developer ID/notarized; first launch may require per-app Gatekeeper approval. See [installation and security instructions](macos/INSTALLER-LIRE.txt).
 
@@ -58,6 +58,8 @@ For an explicit one-step launch (when the app is not already running):
 ```sh
 open build/RayNeoSpatial.app --args --start-on-glasses
 ```
+
+Version 0.2.1 coalesces repeated display refreshes, rejects stale enumeration results/errors, preserves a still-connected source selection and creates the Core Image context only when a capture frame needs conversion. A synthetic 1,000-request burst test covers refresh coalescing; these are implementation changes, not measured hardware performance gains.
 
 See the [macOS guide](docs/MACOS.md) for limits and next steps. The next milestone is to validate the GT HID transport on macOS, then add tested head tracking and pose-driven rendering.
 

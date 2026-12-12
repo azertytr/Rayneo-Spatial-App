@@ -1,4 +1,4 @@
-# RayNeo Spatial 0.2.0 : installation macOS
+# RayNeo Spatial 0.2.1 : installation macOS
 
 Application universelle arm64 / Intel x86_64, minimum déclaré macOS 14 Sonoma. Compilation des deux architectures vérifiée ; exécution testée sur Apple Silicon avec macOS 27.2.1, pas sur Mac mini, Intel ou Sonoma.
 

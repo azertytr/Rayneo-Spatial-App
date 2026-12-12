@@ -20,12 +20,13 @@ The build uses Swift optimization (`-O`) and treats warnings as errors. It check
 - 8 capture-size assertions, covering aspect ratio, bounded resolution, even dimensions, no upscaling and invalid inputs.
 - 5 single-display assertions: GT-only native desktop, rejecting unknown/ambiguous configurations.
 - 6 login-agent assertions: exact app path including spaces, login-only execution, no shell, privileged user or restart loop.
+- Display-refresh state tests: a synthetic 1,000-request burst coalesces into one retry, stale/duplicate callbacks are ignored, invalidation cancels queued retries and source identity survives reordering without selecting a removed display.
 
 Tests do not exercise ScreenCaptureKit callbacks, optical output, permission prompts, live sensor data or quaternion fusion. Build outputs are ignored by Git. This is a local development bundle, not Developer ID signed or notarized for distribution.
 
 ## Installable app, Mac mini and login startup
 
-Run `sh macos/package.sh` to produce `dist/RayNeo-Spatial-0.2.0-universal.dmg`. The image contains the universal app, an Applications shortcut, the license and [French installation instructions](../macos/INSTALLER-LIRE.txt). The packager refuses to overwrite an existing DMG. Drag the app into Applications, eject the image, then launch the installed copy. Signature is ad hoc only; there is no Developer ID identity or notarization. Gatekeeper can block downloaded copies; use the per-app Privacy & Security approval only if provenance is trusted, never disable system protection globally.
+Run `sh macos/package.sh` to produce `dist/RayNeo-Spatial-0.2.1-universal.dmg`. The image contains the universal app, an Applications shortcut, the license and [French installation instructions](../macos/INSTALLER-LIRE.txt). The packager refuses to overwrite an existing DMG. Drag the app into Applications, eject the image, then launch the installed copy. Signature is ad hoc only; there is no Developer ID identity or notarization. Gatekeeper can block downloaded copies; use the per-app Privacy & Security approval only if provenance is trusted, never disable system protection globally.
 
 On first installed launch, choose **Activer** to enable startup. The app menu also has enable/disable actions. Activation writes only `~/Library/LaunchAgents/fr.bcit.rayneo-spatial.login.plist`, using `/usr/bin/open -a <installed-app-path> --args --startup` with RunAtLoad. It takes effect at the next login; no launchd job is bootstrapped and no logout/reboot is performed by the app. Moving the app requires re-enabling startup from the new installed location. Disabling removes this specific plist for future sessions; it does not quit the running app. No login item is installed on the development Mac by building or packaging.
 
@@ -54,7 +55,8 @@ The window normally opens on the built-in screen. The GT button moves the app's 
 
 - Capture is bounded to a 1920 × 1080 box at a requested maximum of 30 fps. Aspect ratio is preserved to even-pixel rounding, with no upscaling. This avoids converting full-resolution Retina frames when the GT output cannot display that detail.
 - BGRA pixels are requested explicitly; audio capture is disabled.
-- Incomplete/idle ScreenCaptureKit frames are ignored. One reusable Core Image context converts frames; at most one main-thread image update is pending, dropping intermediate frames instead of accumulating latency.
+- Incomplete/idle ScreenCaptureKit frames are ignored. One reusable Core Image context is initialized lazily on the first frame conversion, rather than at launch in GT-only desktop mode; at most one main-thread image update is pending, dropping intermediate frames instead of accumulating latency.
+- Concurrent display-refresh requests are coalesced, with at most one accepted enumeration plus one queued retry. Switching to native-desktop/waiting mode invalidates prior callbacks. Refresh preserves a selected display by identity only while it remains available; late results/errors cannot overwrite newer accepted state. Automatic startup is consumed only after a valid route is found.
 - Generation tokens reject stale lifecycle completions and old stream frames/errors. Cancellation finishes cleanup before another start; failed Stop can be retried.
 - Active source identity belongs to the capture lifecycle, not the mutable popup selection. Selecting another item cannot silently reroute a running capture.
 

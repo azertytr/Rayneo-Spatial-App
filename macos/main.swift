@@ -4,10 +4,6 @@ import CoreMedia
 import CoreVideo
 import QuartzCore
 
-func selectedDisplayID(_ ids: [UInt32], requested: UInt32?) -> UInt32? {
-    guard let requested, ids.contains(requested) else { return nil }
-    return requested
-}
 
 final class CaptureController: NSObject, SCStreamOutput, SCStreamDelegate {
     private var stream: SCStream?
@@ -19,7 +15,8 @@ final class CaptureController: NSObject, SCStreamOutput, SCStreamDelegate {
     private var lifecycle = CaptureState()
     private let frameLock = NSLock()
     private var framePending = false
-    private let imageContext = CIContext()
+    private lazy var imageContext = CIContext()
+    private var displayRefresh = DisplayRefreshState()
     private var autoStart = CommandLine.arguments.contains("--start-on-glasses") || CommandLine.arguments.contains("--startup")
     private var reportedFrame = false
 
@@ -94,6 +91,7 @@ final class CaptureController: NSObject, SCStreamOutput, SCStreamDelegate {
             report("Arrêtez la capture avant de changer de source.")
             return
         }
+        autoStart = false
         popup.selectItem(at: index)
         window.setFrame(output.visibleFrame.insetBy(dx: 20, dy: 20), display: true)
         window.makeKeyAndOrderFront(nil)
@@ -160,18 +158,32 @@ final class CaptureController: NSObject, SCStreamOutput, SCStreamDelegate {
     }
 
     @objc private func loadDisplays() {
-        if desktopOnlyGlasses(candidates()) != nil {
+        let currentCandidates = candidates()
+        if desktopOnlyGlasses(currentCandidates) != nil {
+            displayRefresh.invalidate()
+            displays.removeAll()
+            popup.removeAllItems()
+            popup.addItem(withTitle: "Bureau GT natif · sans capture")
             report("GT seul écran : bureau macOS natif, sans capture. Cliquez sur Afficher dans mes GT pour masquer cette fenêtre.")
             if autoStart { showOnGlasses() }
             return
         }
-        if autoStart, !candidates().contains(where: { $0.glasses }) {
+        if autoStart, !currentCandidates.contains(where: { $0.glasses }) {
+            displayRefresh.invalidate()
             report("Démarrage : attente des GT. Branchez-les ; aucune capture ne sera lancée sur un écran inconnu.")
             return
         }
+        guard let refreshToken = displayRefresh.request() else { return }
         Task { @MainActor in
             do {
                 let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+                switch displayRefresh.complete(refreshToken) {
+                case .obsolete: return
+                case .retry: loadDisplays(); return
+                case .apply: break
+                }
+                let selection = popup.indexOfSelectedItem
+                let selected = displays.indices.contains(selection) ? displays[selection].displayID : nil
                 displays = content.displays
                 popup.removeAllItems()
                 for d in displays {
@@ -179,11 +191,18 @@ final class CaptureController: NSObject, SCStreamOutput, SCStreamDelegate {
                     let label = "\(name) · \(Int(d.width)) × \(Int(d.height))"
                     popup.addItem(withTitle: label)
                 }
-                popup.selectItem(at: -1)
+                let retained = selectedDisplayID(displays.map(\.displayID), requested: selected)
+                popup.selectItem(at: displays.firstIndex(where: { $0.displayID == retained }) ?? -1)
                 if displays.isEmpty { popup.addItem(withTitle: "Aucun écran connecté") }
                 status.stringValue = displays.isEmpty ? "Branchez un écran puis actualisez." : "Afficher dans mes GT : capture du Mac vers les lunettes. Ou sélectionnez une source puis Démarrer."
-                if autoStart { autoStart = false; showOnGlasses() }
-            } catch { report("Display enumeration failed: \(error.localizedDescription)") }
+                if autoStart { showOnGlasses() }
+            } catch {
+                switch displayRefresh.complete(refreshToken) {
+                case .obsolete: return
+                case .retry: loadDisplays()
+                case .apply: report("Display enumeration failed: \(error.localizedDescription)")
+                }
+            }
         }
     }
 
