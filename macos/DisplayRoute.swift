@@ -11,6 +11,12 @@ struct DisplayRoute: Equatable {
     let output: UInt32
 }
 
+func desktopOnlyGlasses(_ candidates: [DisplayCandidate]) -> UInt32? {
+    guard candidates.count == 1, let display = candidates.first,
+          display.glasses, !display.builtIn else { return nil }
+    return display.id
+}
+
 func glassesRoute(_ candidates: [DisplayCandidate]) -> DisplayRoute? {
     let sources = candidates.filter { $0.builtIn }
     let outputs = candidates.filter { $0.glasses }

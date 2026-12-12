@@ -20,8 +20,53 @@ final class CaptureController: NSObject, SCStreamOutput, SCStreamDelegate {
     private let frameLock = NSLock()
     private var framePending = false
     private let imageContext = CIContext()
-    private var autoStart = CommandLine.arguments.contains("--start-on-glasses")
+    private var autoStart = CommandLine.arguments.contains("--start-on-glasses") || CommandLine.arguments.contains("--startup")
     private var reportedFrame = false
+
+    private var loginAgentURL: URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/LaunchAgents/fr.bcit.rayneo-spatial.login.plist")
+    }
+
+    @objc private func enableLogin() {
+        let bundle = Bundle.main.bundleURL
+        let installed = bundle.deletingLastPathComponent().standardizedFileURL
+        let userApps = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications").standardizedFileURL
+        guard bundle.pathExtension == "app",
+              installed == URL(fileURLWithPath: "/Applications") || installed == userApps else {
+            report("Copiez d'abord l'application dans Applications, puis réessayez.")
+            return
+        }
+        do {
+            try FileManager.default.createDirectory(at: loginAgentURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try loginStartupData(appURL: bundle).write(to: loginAgentURL, options: .atomic)
+            report("Démarrage activé pour la prochaine ouverture de session de cet utilisateur.")
+        } catch { report("Activation impossible : \(error.localizedDescription)") }
+    }
+
+    @objc private func disableLogin() {
+        do {
+            if FileManager.default.fileExists(atPath: loginAgentURL.path) { try FileManager.default.removeItem(at: loginAgentURL) }
+            report("Démarrage automatique désactivé pour les prochaines sessions.")
+        } catch { report("Désactivation impossible : \(error.localizedDescription)") }
+    }
+
+    func reopen() {
+        window.deminiaturize(nil)
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    private func candidates() -> [DisplayCandidate] {
+        NSScreen.screens.compactMap { screen in
+            guard let id = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value else { return nil }
+            return DisplayCandidate(id: id, builtIn: CGDisplayIsBuiltin(id) != 0, glasses: screen.localizedName == "SmartGlasses")
+        }
+    }
+
+    @objc private func screensChanged() {
+        if autoStart { loadDisplays() }
+    }
 
     private func report(_ message: String) {
         status.stringValue = message
@@ -31,9 +76,13 @@ final class CaptureController: NSObject, SCStreamOutput, SCStreamDelegate {
 
     @objc private func showOnGlasses() {
         let screens = NSScreen.screens
-        let candidates = screens.compactMap { screen -> DisplayCandidate? in
-            guard let id = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value else { return nil }
-            return DisplayCandidate(id: id, builtIn: CGDisplayIsBuiltin(id) != 0, glasses: screen.localizedName == "SmartGlasses")
+        let candidates = candidates()
+        if desktopOnlyGlasses(candidates) != nil {
+            report("Mode Mac mini : bureau macOS directement dans les GT. Aucune capture ni suivi de tête.")
+            autoStart = false
+            if lifecycle.phase != .stopped { stopCapture() }
+            NSApp.hide(nil)
+            return
         }
         guard let route = glassesRoute(candidates),
               let index = displays.firstIndex(where: { $0.displayID == route.source }),
@@ -55,6 +104,20 @@ final class CaptureController: NSObject, SCStreamOutput, SCStreamDelegate {
     }
 
     func launch() {
+        let menu = NSMenu()
+        let appItem = NSMenuItem()
+        let appMenu = NSMenu()
+        for (title, action) in [("Activer au démarrage de session", #selector(enableLogin)), ("Désactiver au démarrage de session", #selector(disableLogin))] {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+            item.target = self
+            appMenu.addItem(item)
+        }
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Quitter RayNeo Spatial", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appItem.submenu = appMenu
+        menu.addItem(appItem)
+        NSApp.mainMenu = menu
+        NotificationCenter.default.addObserver(self, selector: #selector(screensChanged), name: NSApplication.didChangeScreenParametersNotification, object: nil)
         let root = NSStackView()
         root.orientation = .vertical
         root.spacing = 12
@@ -84,9 +147,28 @@ final class CaptureController: NSObject, SCStreamOutput, SCStreamDelegate {
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         loadDisplays()
+        if !CommandLine.arguments.contains("--startup"), !UserDefaults.standard.bool(forKey: "loginPromptShown"),
+           Bundle.main.bundleURL.deletingLastPathComponent().lastPathComponent == "Applications" {
+            UserDefaults.standard.set(true, forKey: "loginPromptShown")
+            let alert = NSAlert()
+            alert.messageText = "Ouvrir RayNeo Spatial à chaque connexion ?"
+            alert.informativeText = "Sur un Mac mini avec les GT comme seul écran, le bureau macOS reste affiché sans capture. Nécessite une session ouverte, pas de déverrouillage FileVault automatique."
+            alert.addButton(withTitle: "Activer")
+            alert.addButton(withTitle: "Pas maintenant")
+            if alert.runModal() == .alertFirstButtonReturn { enableLogin() }
+        }
     }
 
     @objc private func loadDisplays() {
+        if desktopOnlyGlasses(candidates()) != nil {
+            report("GT seul écran : bureau macOS natif, sans capture. Cliquez sur Afficher dans mes GT pour masquer cette fenêtre.")
+            if autoStart { showOnGlasses() }
+            return
+        }
+        if autoStart, !candidates().contains(where: { $0.glasses }) {
+            report("Démarrage : attente des GT. Branchez-les ; aucune capture ne sera lancée sur un écran inconnu.")
+            return
+        }
         Task { @MainActor in
             do {
                 let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
@@ -253,4 +335,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     init(controller: CaptureController) { self.controller = controller }
     func applicationDidFinishLaunching(_ notification: Notification) { controller.launch() }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        controller.reopen()
+        return true
+    }
 }

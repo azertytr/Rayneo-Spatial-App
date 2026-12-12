@@ -4,7 +4,7 @@ This experimental `macos-port` branch preserves the Windows implementation. Its 
 
 ## Build and check
 
-Tested configuration: Apple Silicon M3 Max, macOS 27.2.1, Swift 6.4.2 via Xcode Command Line Tools. The bundle requires macOS 27. No third-party packages, drivers or full Xcode installation are needed for this Swift target.
+Tested runtime: Apple Silicon M3 Max, macOS 27.2.1, Swift 6.4.2 via Xcode Command Line Tools. The universal bundle builds arm64 and x86_64 with a macOS 14.0 deployment target. Intel, Mac mini and older macOS runtime behavior remain untested. No third-party packages, drivers or full Xcode installation are needed for this Swift target.
 
 ```sh
 sh macos/build.sh
@@ -18,8 +18,20 @@ The build uses Swift optimization (`-O`) and treats warnings as errors. It check
 - 16 assertions against the GT protocol decoder with synthetic reports, not live IMU data.
 - 7 display-routing assertions, rejecting missing, ambiguous or identical source/output displays.
 - 8 capture-size assertions, covering aspect ratio, bounded resolution, even dimensions, no upscaling and invalid inputs.
+- 5 single-display assertions: GT-only native desktop, rejecting unknown/ambiguous configurations.
+- 6 login-agent assertions: exact app path including spaces, login-only execution, no shell, privileged user or restart loop.
 
 Tests do not exercise ScreenCaptureKit callbacks, optical output, permission prompts, live sensor data or quaternion fusion. Build outputs are ignored by Git. This is a local development bundle, not Developer ID signed or notarized for distribution.
+
+## Installable app, Mac mini and login startup
+
+Run `sh macos/package.sh` to produce `dist/RayNeo-Spatial-0.2.0-universal.dmg`. The image contains the universal app, an Applications shortcut, the license and [French installation instructions](../macos/INSTALLER-LIRE.txt). The packager refuses to overwrite an existing DMG. Drag the app into Applications, eject the image, then launch the installed copy. Signature is ad hoc only; there is no Developer ID identity or notarization. Gatekeeper can block downloaded copies; use the per-app Privacy & Security approval only if provenance is trusted, never disable system protection globally.
+
+On first installed launch, choose **Activer** to enable startup. The app menu also has enable/disable actions. Activation writes only `~/Library/LaunchAgents/fr.bcit.rayneo-spatial.login.plist`, using `/usr/bin/open -a <installed-app-path> --args --startup` with RunAtLoad. It takes effect at the next login; no launchd job is bootstrapped and no logout/reboot is performed by the app. Moving the app requires re-enabling startup from the new installed location. Disabling removes this specific plist for future sessions; it does not quit the running app. No login item is installed on the development Mac by building or packaging.
+
+**Mac mini with GT as its sole display:** the glasses are the physical DisplayPort display, not a headless Mac. If the unique screen is named `SmartGlasses`, the app uses the native macOS desktop directly and never captures the same screen into itself. At login it hides its window, leaving the ordinary desktop visible; click its Dock icon to reopen controls. In this mode screen-capture permission is not requested by display loading. The ordinary desktop works without this app; this is startup management, not a virtual monitor or spatial renderer. A video-capable USB-C/Thunderbolt cable/port and working GT video detection are prerequisites.
+
+Startup waits for a screen-configuration notification if GT is not yet attached. Once successfully routed, automatic hot-plug recovery is not implemented. Unknown display names are not guessed. FileVault/pre-login output is controlled by firmware/macOS and the hardware link; the app starts only after login and cannot guarantee these screens are visible. Do not disable FileVault or authentication. Initial Mac setup may still require a temporary conventional display. Actual Mac mini cold boot/login, startup registration and sole-display optical output need hardware acceptance testing.
 
 ## One-click GT mode
 
@@ -34,7 +46,7 @@ Explicit opt-in startup shortcut:
 open build/RayNeoSpatial.app --args --start-on-glasses
 ```
 
-Launch arguments apply when starting a new process; an already-running instance may ignore them. If GT detection is missing or ambiguous, the app reports the problem rather than guessing another display. It does not configure the display topology or change privacy settings. The automatic route uses the connected display name, not HID identity; other hardware names are not automatically recognized. Screen availability is refreshed by **Actualiser**; automatic hot-plug recovery is not implemented.
+Launch arguments apply when starting a new process; an already-running instance may ignore them. If GT detection is missing or ambiguous, the app reports the problem rather than guessing another display. It does not configure the display topology or change privacy settings. The automatic route uses the connected display name, not HID identity; other hardware names are not automatically recognized. **Actualiser** refreshes capture sources; login startup also observes display changes until first routing.
 
 The window normally opens on the built-in screen. The GT button moves the app's own window directly, without macOS Accessibility automation. The preview excludes the application's windows to prevent recursive feedback. It does not stabilize the desktop when you turn your head.
 

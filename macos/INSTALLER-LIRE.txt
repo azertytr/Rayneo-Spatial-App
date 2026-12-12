@@ -1,0 +1,38 @@
+# RayNeo Spatial 0.2.0 : installation macOS
+
+Application universelle arm64 / Intel x86_64, minimum déclaré macOS 14 Sonoma. Compilation des deux architectures vérifiée ; exécution testée sur Apple Silicon avec macOS 27.2.1, pas sur Mac mini, Intel ou Sonoma.
+
+## Installer
+
+1. Glissez RayNeoSpatial.app sur le raccourci Applications.
+2. Éjectez l'image disque et ouvrez l'application depuis Applications.
+3. Au premier lancement, choisissez « Activer » pour l'ouverture automatique à chaque connexion de cet utilisateur. Le menu RayNeo Spatial permet ensuite d'activer ou désactiver ce réglage.
+
+Pas de certificat Apple Developer ID disponible : signature ad hoc uniquement, application non notarisée. macOS peut bloquer le premier lancement d'un fichier téléchargé. Utilisez Réglages Système > Confidentialité et sécurité > Ouvrir quand même uniquement après avoir vérifié sa provenance. Ne désactivez pas Gatekeeper globalement. Un environnement administré peut interdire cette dérogation.
+
+## Mac mini, clavier, souris, lunettes seulement
+
+Branchez les GT à une sortie USB-C/Thunderbolt transportant la vidéo DisplayPort, avec un câble adapté. Les lunettes SONT l'écran physique : aucun second écran ni adaptateur HDMI factice n'est prévu. Le Mac doit reconnaître leur sortie vidéo avant le lancement de l'application.
+
+Quand un unique écran « SmartGlasses » est détecté, le bureau macOS est utilisé directement, sans capturer cet écran dans lui-même. Au démarrage de session, l'application se masque et laisse le bureau visible. Elle attend un branchement tardif des GT si elles ne sont pas encore détectées. Cliquez sur l'icône du Dock pour retrouver ses commandes.
+
+Ce mode ne crée PAS de suivi de tête, d'écran virtuel ou de bureau ancré dans l'espace. Pour un bureau spatial, ces fonctions restent à développer. Le bureau normal fonctionne sans cette application : ce mode ajoute seulement la gestion de lancement et évite la route MacBook incompatible avec un écran unique.
+
+L'affichage des écrans de démarrage, de connexion ou de déverrouillage FileVault dépend du Mac, des lunettes et de la liaison vidéo. L'application ne peut pas les piloter avant l'ouverture de session. Ne désactivez pas FileVault ni le mot de passe pour contourner cette limite. Une première configuration assistée avec un écran de secours peut rester nécessaire.
+
+## MacBook avec écran intégré et GT
+
+Le bouton « Afficher dans mes GT » capture le bureau intégré et place son aperçu sur les GT. macOS peut demander l'autorisation Enregistrement de l'écran. Cette capture est différente du mode écran unique Mac mini.
+
+## Ouverture automatique
+
+Création du seul fichier utilisateur :
+~/Library/LaunchAgents/fr.bcit.rayneo-spatial.login.plist
+
+Le job ouvre le chemin installé de l'application à la prochaine connexion, avec --startup, sans droits administrateur et sans boucle de redémarrage. Ne déplacez pas l'application après activation ; si vous la déplacez, réactivez ce réglage depuis sa nouvelle destination. macOS peut présenter des réglages ou restrictions de tâches d'arrière-plan à approuver.
+
+Pour désinstaller : désactivez le démarrage via le menu, quittez l'application, puis retirez son bundle. Si elle a déjà été supprimée, retirez uniquement le fichier LaunchAgents nommé ci-dessus. Aucun autre job utilisateur n'est concerné.
+
+## Vérification
+
+Build universel, signature ad hoc et tests logiciels ciblés vérifiés. Le lancement automatique après une vraie déconnexion/reconnexion et l'usage des GT comme seul écran sur Mac mini ne sont pas encore validés. Aucun réglage de connexion, LaunchAgent ou sécurité de votre Mac actuel n'est modifié par la simple génération de ce fichier DMG.

@@ -32,6 +32,12 @@ This fork preserves the original Windows application and adds an **initial nativ
 | Virtual monitors | Parsec VDD | Not implemented |
 | GT hardware validation for this fork | Not re-tested here | Video display and HID enumeration confirmed; latest automatic output not yet validated |
 
+### Installable macOS application (0.2.0)
+
+`sh macos/package.sh` builds a **universal arm64 / x86_64 DMG**, with a macOS 14 deployment target. Drag its app into Applications, eject the image, launch it and choose **Activer** to enable opening at the next login. Enable/disable controls are in the app menu. No login job is installed merely by building the app. Signature is ad hoc, not Developer ID/notarized; first launch may require per-app Gatekeeper approval. See [installation and security instructions](macos/INSTALLER-LIRE.txt).
+
+**Mac mini with only the GT connected:** the glasses serve as the physical display. With one screen named `SmartGlasses`, the application leaves the native desktop untouched and hides on login, without capturing the display into itself. No additional monitor is required by this software mode, but Mac mini cold boot, FileVault video and optical output have not been tested. Startup occurs **after login**, not before FileVault unlock. This is not a head-tracked spatial desktop; the ordinary desktop already works without this app.
+
 ### Build the macOS preview
 
 Tested build environment: Apple Silicon M3 Max, macOS 27.2.1, Swift 6.4.2 from Xcode Command Line Tools. No third-party packages are required for this Swift target. Older macOS versions and Intel Macs are not validated.
